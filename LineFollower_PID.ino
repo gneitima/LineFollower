@@ -20,6 +20,28 @@
 #define IN3 11 //10
 #define IN4 10 //11
 
+  // For the Competition robot motors
+  // Left  motor starts turning at 130
+  // Right motor starts turning at 85
+
+  // For my redbot motors
+  // Left  motor starts turning at 85
+  // Right motor starts turning at 115
+
+  // My redbot driving two motors that we bought:
+  // Left: 125
+  // Right: 110
+  // Left: 125
+  // Right: 110
+
+  // Left: 135
+  // Right: 70
+
+  // Left: 120
+  // Right: 120
+
+
+
 // =====================================================
 // PID VARIABLES
 // =====================================================
@@ -41,21 +63,39 @@ float correction = 0;
 // SPEED SETTINGS
 // =====================================================
 
-int baseSpeed = 80; //140;
-int maxSpeed = 110; //255;
+//int baseSpeed = 80; //140;
+//int maxSpeed = 110; //255;
+int baseSpeed = 140; //140;
+int maxSpeed = 255; //255;
 
 // Recovery turn speed
-int searchSpeed = 70; //120;
+//int searchSpeed = 70; //120;
+int searchSpeed = 120;
 
 // Track last known direction
 int lastError = 0;
+
+int lastLeftMotorSpeed = 0;
+int lastRightMotorSpeed = 0;
+
+//int motorSpeedMaxLimit = 255;
+//int motorSpeedMinLimit = 0;
+int motorSpeedMaxLimit = 255;
+int motorSpeedMinLimit = 0;
+
+int debugLeftMotorSpeed = motorSpeedMinLimit;
+int debugRightMotorSpeed = motorSpeedMinLimit;
+
+//int debugOutputCount = 0;
+
+//#define DEBUG_MOTOR_SPEEDS 1
 
 // =====================================================
 // SETUP
 // =====================================================
 
-void setup() {
-
+void setup() 
+{
   Serial.begin(115200);
 
   // Sensor pins
@@ -64,15 +104,20 @@ void setup() {
   pinMode(SENSOR_RIGHT, INPUT);
 
   // Motor pins
+  // Left Motor
   pinMode(ENA, OUTPUT);
   pinMode(IN1, OUTPUT);
   pinMode(IN2, OUTPUT);
 
+  // Right Motor
   pinMode(ENB, OUTPUT);
   pinMode(IN3, OUTPUT);
   pinMode(IN4, OUTPUT);
 
   stopMotors();
+
+  debugLeftMotorSpeed = motorSpeedMinLimit;
+  debugRightMotorSpeed = motorSpeedMinLimit;
 
   Serial.println("PID Line Follower Starting...");
 }
@@ -81,12 +126,38 @@ void setup() {
 // MAIN LOOP
 // =====================================================
 
-void loop() {
-
+void loop() 
+{
   // Read sensors
   int leftSensor   = digitalRead(SENSOR_LEFT);
   int centerSensor = digitalRead(SENSOR_CENTER);
   int rightSensor  = digitalRead(SENSOR_RIGHT);
+
+#ifdef DEBUG_MOTOR_SPEEDS
+  // Code for debugging motor speeds
+  ++debugLeftMotorSpeed;
+  ++debugRightMotorSpeed;
+
+  if(debugLeftMotorSpeed > motorSpeedMaxLimit)
+  {
+    debugLeftMotorSpeed = motorSpeedMinLimit;
+  }
+
+  if(debugRightMotorSpeed > motorSpeedMaxLimit)
+  {
+    debugRightMotorSpeed = motorSpeedMinLimit;
+  }
+
+  // Move motors
+  setMotorSpeed(debugLeftMotorSpeed, debugRightMotorSpeed);
+
+  debugMotorOutput(debugLeftMotorSpeed, debugRightMotorSpeed);
+
+  delay(150);
+
+  return;
+#endif
+
 
   // =====================================================
   // SENSOR LOGIC
@@ -98,55 +169,56 @@ void loop() {
   // Perfect center
   if (centerSensor == LOW &&
       leftSensor == HIGH &&
-      rightSensor == HIGH) {
-
+      rightSensor == HIGH) 
+  {
     error = 0;
   }
 
   // Slight left
   else if (leftSensor == LOW &&
-           centerSensor == LOW) {
-
+           centerSensor == LOW) 
+  {
     error = -1;
   }
 
   // Hard left
   else if (leftSensor == LOW &&
-           centerSensor == HIGH) {
-
+           centerSensor == HIGH) 
+  {
     error = -2;
   }
 
   // Slight right
   else if (rightSensor == LOW &&
-           centerSensor == LOW) {
-
+           centerSensor == LOW) 
+  {
     error = 1;
   }
 
   // Hard right
   else if (rightSensor == LOW &&
-           centerSensor == HIGH) {
-
+           centerSensor == HIGH) 
+  {
     error = 2;
   }
 
   // All sensors on line
   else if (leftSensor == LOW &&
            centerSensor == LOW &&
-           rightSensor == LOW) {
-
+           rightSensor == LOW)
+  {
     error = 0;
   }
-
   // Line lost
-  else {
-
+  else 
+  {
     // Use last known direction
-    if (lastError < 0) {
+    if (lastError < 0) 
+    {
       searchLeft();
     }
-    else {
+    else 
+    {
       searchRight();
     }
 
@@ -197,22 +269,37 @@ void loop() {
 // MOTOR FUNCTIONS
 // =====================================================
 
-void setMotorSpeed(int leftSpeed, int rightSpeed) {
-
+void setMotorSpeed(int leftSpeed, int rightSpeed) 
+{
   // LEFT MOTOR FORWARD
   digitalWrite(IN1, HIGH);
   digitalWrite(IN2, LOW);
 
   // RIGHT MOTOR FORWARD
-  digitalWrite(IN3, HIGH);
   digitalWrite(IN4, LOW);
+  // Right MOTOR Reverse (for testing)
+//  digitalWrite(IN3, LOW);
+//  digitalWrite(IN4, HIGH);
+
+  // Do max speed momentarily to try to overcome resistance in the motors before setting the actual speed
+  if((lastLeftMotorSpeed == 0) && (lastRightMotorSpeed == 0) &&
+     (leftSpeed > 0) && (rightSpeed > 0))
+  {
+    analogWrite(ENA, motorSpeedMaxLimit);
+    analogWrite(ENB, motorSpeedMaxLimit);
+    delay(20);
+  }
 
   analogWrite(ENA, leftSpeed);
   analogWrite(ENB, rightSpeed);
+
+  lastLeftMotorSpeed = leftSpeed;
+  lastRightMotorSpeed = rightSpeed;
+
 }
 
-void stopMotors() {
-
+void stopMotors() 
+{
   analogWrite(ENA, 0);
   analogWrite(ENB, 0);
 }
@@ -221,8 +308,8 @@ void stopMotors() {
 // LINE RECOVERY
 // =====================================================
 
-void searchLeft() {
-
+void searchLeft() 
+{
   digitalWrite(IN1, LOW);
   digitalWrite(IN2, HIGH);
 
@@ -233,8 +320,8 @@ void searchLeft() {
   analogWrite(ENB, searchSpeed);
 }
 
-void searchRight() {
-
+void searchRight() 
+{
   digitalWrite(IN1, HIGH);
   digitalWrite(IN2, LOW);
 
@@ -251,8 +338,8 @@ void searchRight() {
 
 void debugOutput(int leftSensor,
                  int centerSensor,
-                 int rightSensor) {
-
+                 int rightSensor) 
+{
   Serial.print("L:");
   Serial.print(leftSensor);
 
@@ -273,3 +360,16 @@ void debugOutput(int leftSensor,
 
   Serial.println();
 }
+
+void debugMotorOutput(int leftMotor,
+                      int rightMotor) 
+{
+  Serial.print("LM:");
+  Serial.print(leftMotor);
+
+  Serial.print(" RM:");
+  Serial.print(rightMotor);
+
+  Serial.println();
+}
+
